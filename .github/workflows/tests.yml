@@ -16,7 +16,7 @@ jobs:
       - name: Smoke tests
         run: sudo ./tests/smoke.sh
       - name: Python syntax checks
-        run: python3 -m py_compile modules/vault.py modules/tui.py tests/test_vault.py
+        run: PYTHONPYCACHEPREFIX=/tmp/server-tools-pycache python3 -m py_compile modules/vault.py modules/tui.py tests/test_vault.py
       - name: Textual UI import test
         run: |
           python3 -m venv .venv-ui-ci
