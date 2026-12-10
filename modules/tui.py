@@ -378,7 +378,7 @@ class VaultScreen(ToolScreen):
         yield Static("Secrets are decrypted only while the Vault is unlocked.", classes="page-subtitle")
         yield Static("Locked", id="vault-status", classes="vault-status")
         yield DataTable(id="vault-table", cursor_type="row")
-        with Horizontal(id="vault-actions"):
+        with Grid(id="vault-actions"):
             yield Button("Unlock", id="unlock", variant="primary")
             yield Button("Initialize", id="initialize")
             yield Button("Add secret", id="add-secret")
@@ -586,6 +586,19 @@ class VaultScreen(ToolScreen):
 
     @work(exclusive=False)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if getattr(self, "_vault_action_running", False):
+            return
+        self._vault_action_running = True
+        for button in self.query(Button):
+            button.disabled = True
+        try:
+            await self._handle_button_pressed(event)
+        finally:
+            self._vault_action_running = False
+            if self.is_mounted:
+                self.refresh_state()
+
+    async def _handle_button_pressed(self, event: Button.Pressed) -> None:
         self.last_activity = time.monotonic()
         key = event.button.id
         if key == "back":
