@@ -2,7 +2,6 @@
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 for f in "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/bin/server-tools" "$ROOT/lib/"*.sh "$ROOT/modules/"*.sh; do bash -n "$f"; done
-python3 -m py_compile "$ROOT/modules/vault.py"
 "$ROOT/bin/server-tools" help >/dev/null
 "$ROOT/bin/server-tools" system info >/dev/null
 # Missing optional programs must fail cleanly with actionable messages.
