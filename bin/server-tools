@@ -95,5 +95,6 @@ main() {
 
 trap 'rc=$?; st_error "Command failed (exit $rc) at line ${BASH_LINENO[0]:-unknown}."; exit "$rc"' ERR
 st_config_load
+export ST_BACKUP_ROOT ST_LOG_DIR ST_STATE_DIR ST_VAULT_IDLE_TIMEOUT_SECONDS
 export ST_VAULT_PATH="${ST_VAULT_PATH:-/var/lib/server-tools/vault/vault.sqlite3}"
 main "$@"
