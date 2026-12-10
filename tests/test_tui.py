@@ -1,7 +1,11 @@
+import importlib.util
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+if importlib.util.find_spec("textual") is None:
+    raise unittest.SkipTest("The optional Textual dependency is not installed in this Python environment.")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
 import tui
