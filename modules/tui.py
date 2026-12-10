@@ -29,7 +29,7 @@ try:
 except ImportError as exc:
     print(
         "The interactive UI dependency is missing.\n"
-        "From the project checkout, install it with: sudo ./install-ui.sh",
+        "From the project checkout, install it with: sudo bash ./install-ui.sh",
         file=sys.stderr,
     )
     raise SystemExit(2) from exc
