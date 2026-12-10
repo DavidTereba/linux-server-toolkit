@@ -48,6 +48,11 @@ spec.loader.exec_module(vault_backend)
 
 
 class PromptDialog(ModalScreen):
+    BINDINGS = [("escape", "cancel", "Cancel")]
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
     CSS = """
     PromptDialog { align: center middle; }
     #dialog { width: 70; max-width: 90%; height: auto; padding: 2 3; border: round $accent; background: $surface; }
@@ -87,6 +92,11 @@ class PromptDialog(ModalScreen):
 
 
 class ConfirmDialog(ModalScreen):
+    BINDINGS = [("escape", "cancel", "Cancel")]
+
+    def action_cancel(self) -> None:
+        self.dismiss(False)
+
     CSS = """
     ConfirmDialog { align: center middle; }
     #confirm-box { width: 72; max-width: 90%; height: auto; padding: 2 3; border: round $warning; background: $surface; }
@@ -113,6 +123,11 @@ class ConfirmDialog(ModalScreen):
 
 
 class ValueDialog(ModalScreen):
+    BINDINGS = [("escape", "cancel", "Close")]
+
+    def action_cancel(self) -> None:
+        self.dismiss()
+
     CSS = """
     ValueDialog { align: center middle; }
     #value-box { width: 84; max-width: 95%; height: auto; max-height: 80%; padding: 2 3; border: round $accent; background: $surface; }
@@ -146,6 +161,12 @@ class ToolScreen(Screen):
             yield Static(subtitle, classes="page-subtitle")
 
     def action_back(self) -> None:
+        if getattr(self, "_task_running", False):
+            self.app.notify("This screen stays open until the current operation finishes.", severity="warning")
+            return
+        if getattr(self, "_vault_action_running", False):
+            self.app.notify("Finish or cancel the current Vault dialog first.", severity="warning")
+            return
         self.app.pop_screen()
 
     async def ask(self, title: str, prompt: str, password: bool = False, placeholder: str = "") -> Optional[str]:
@@ -202,8 +223,9 @@ class ToolScreen(Screen):
             status.update(f"[red]Unable to run operation: {exc}[/red]")
         finally:
             self._task_running = False
-            for button in self.query(Button):
-                button.disabled = False
+            if self.is_mounted:
+                for button in self.query(Button):
+                    button.disabled = False
 
 
 class DashboardScreen(ToolScreen):
@@ -853,6 +875,16 @@ class LinuxServerToolkit(App):
 
     def on_mount(self) -> None:
         self.push_screen(DashboardScreen())
+
+    def action_quit(self) -> None:
+        active = self.screen
+        if getattr(active, "_task_running", False):
+            self.notify("Wait for the current server operation to finish before quitting.", severity="warning")
+            return
+        if getattr(active, "_vault_action_running", False):
+            self.notify("Finish or cancel the current Vault action before quitting.", severity="warning")
+            return
+        self.exit()
 
 
 if __name__ == "__main__":
