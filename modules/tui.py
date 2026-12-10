@@ -745,8 +745,9 @@ class OperationsScreen(ToolScreen):
         with VerticalScroll(id="operation-list"):
             for index, (label, _, confirm_needed) in enumerate(actions):
                 yield Button(label, id=f"task-{index}", variant="warning" if confirm_needed else "primary")
-            if self.title_text in ("Security scan", "Mail / SpamAssassin", "Cloud Vault sync"):
-                yield Button("Configure operation…", id="configure", variant="primary")
+            if self.title_text in ("Security scan", "Mail / SpamAssassin", "Cloud Vault sync", "SSL certificates"):
+                config_label = "Request new certificate…" if self.title_text == "SSL certificates" else "Configure operation…"
+                yield Button(config_label, id="configure", variant="primary")
         yield Static("Ready", id="task-status", classes="task-status")
         yield ProgressBar(total=None, id="task-progress")
         yield RichLog(id="task-log", wrap=True, markup=False)
@@ -773,7 +774,26 @@ class OperationsScreen(ToolScreen):
             await self.run_backend(args, label, confirmed=needs_confirmation)
             return
         if key == "configure":
-            if self.title_text == "Security scan":
+            if self.title_text == "SSL certificates":
+                webroot = await self.ask("Request SSL certificate", "Existing absolute webroot directory:")
+                if not webroot:
+                    return
+                if not webroot.startswith("/") or not Path(webroot).is_dir():
+                    self.app.notify("Choose an existing absolute webroot directory.", severity="error")
+                    return
+                email = await self.ask("ACME contact email", "Email address for certificate expiry notices:")
+                if not email:
+                    return
+                domains_text = await self.ask("Certificate domains", "Enter one or more domains separated by spaces or commas:")
+                if not domains_text:
+                    return
+                domains = domains_text.replace(",", " ").split()
+                args = ["ssl", "issue", "--webroot", webroot, "--email", email]
+                for domain in domains:
+                    args.extend(["--domain", domain])
+                if await self.confirm("Request live SSL certificate?", f"Request a certificate for {', '.join(domains)} using {webroot}? This contacts the live ACME service."):
+                    await self.run_backend(args, "Request SSL certificate", confirmed=True)
+            elif self.title_text == "Security scan":
                 target = await self.ask("Security scan", "Absolute path to scan:")
                 if not target:
                     return
