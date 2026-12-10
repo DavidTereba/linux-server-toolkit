@@ -67,7 +67,7 @@ Launch the keyboard-driven administration menu over SSH:
 sudo server-tools ui
 ```
 
-Navigate with the arrow keys and Enter; press Esc to go back and Q to exit. The menu provides a live server overview and shortcuts into the existing CLI modules. The regular `server-tools` commands remain available for scripts and automation. Some advanced workflows still use their command-line prompts.
+Navigate with the arrow keys and Enter; every submenu includes a Back item, and Esc is also supported. All commands run inside the persistent UI through an embedded pseudo-terminal, including interactive Vault sessions and hidden password prompts. Output is shown in an in-app console with a progress indicator; commands that do not report measurable progress use an indeterminate bar rather than a fabricated percentage. The regular `server-tools` commands remain available for scripts and automation.
 
 ## Backups
 
