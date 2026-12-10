@@ -85,6 +85,23 @@ class VaultCryptoTests(unittest.TestCase):
             self.assertNotIn(b"do-not-store-plaintext", raw)
             self.assertNotIn(b"/var/vmail", raw)
 
+    def test_create_vault_with_confirmed_password_for_native_ui(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vault.sqlite3"
+            vault.create_vault(path, "native-ui-master-password")
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            _, _, payload = vault.load_payload(path, "native-ui-master-password")
+            self.assertEqual(payload["secrets"], {})
+            self.assertEqual(payload["config"], {})
+
+    def test_create_vault_rejects_short_ui_password(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vault.sqlite3"
+            with self.assertRaises(ValueError):
+                vault.create_vault(path, "short")
+            self.assertFalse(path.exists())
+
     def test_vault_lock_rejects_concurrent_session(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "vault.sqlite3"
