@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ -d "$SCRIPT_DIR/../lib" ]]; then ST_INSTALL_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"; else ST_INSTALL_ROOT="/opt/linux-server-toolkit"; fi
+export ST_INSTALL_ROOT
+# shellcheck source=../lib/common.sh
+source "$ST_INSTALL_ROOT/lib/common.sh"
+for module in system backup ssl spam cloud maintenance extra; do
+  # shellcheck disable=SC1090
+  source "$ST_INSTALL_ROOT/modules/$module.sh"
+done
+
+usage() {
+  cat <<USAGE
+$ST_NAME $ST_VERSION
+
+Usage:
+  server-tools help
+  server-tools doctor
+  server-tools system info|diagnostics
+  server-tools backup paths PATH [PATH ...]
+  server-tools backup web|mail|etc|mysql
+  server-tools backup verify FILE
+  server-tools backup prune [DAYS] [--apply]
+  server-tools vault init|session|list|get|set|set-config|delete|export|import ...
+  server-tools ssl status|renew [--dry-run|--apply]
+  server-tools ssl issue --webroot PATH --email ADDRESS --domain DOMAIN [--domain DOMAIN ...]
+  server-tools spam learn [MAIL_ROOT]
+  server-tools cloud push-vault FILE.vault REMOTE:PATH
+  server-tools maintenance updates|upgrade --apply
+  server-tools network speedtest
+  server-tools session list|new NAME|attach NAME
+  server-tools ispconfig update
+  server-tools security scan ABSOLUTE_PATH
+
+All backup destinations default to: $ST_BACKUP_ROOT
+Optional applications (MySQL/MariaDB, Certbot, SpamAssassin, rclone) are detected only when needed.
+Destructive operations are previewed and require explicit confirmation.
+USAGE
+}
+
+vault_cmd() {
+  local helper="$ST_INSTALL_ROOT/modules/vault.py"
+  st_require_command python3
+  case "${1:-help}" in
+    init) shift; python3 "$helper" init "$@" ;;
+    session) shift; if (($# == 0)); then python3 "$helper" session --timeout "${ST_VAULT_IDLE_TIMEOUT_SECONDS:-300}"; else python3 "$helper" session "$@"; fi ;;
+    list|get|set|set-config|delete|export|import) local action="$1"; shift; python3 "$helper" "$action" "$@" ;;
+    *) st_error 'Usage: server-tools vault init|session|list|get|set|set-config|delete|export|import'; return 2 ;;
+  esac
+}
+
+main() {
+  local command="${1:-help}"
+  case "$command" in
+    help|-h|--help) usage ;;
+    doctor) st_supported_os && st_doctor ;;
+    system)
+      case "${2:-}" in info) st_system_info ;; diagnostics) st_diagnostics ;; *) usage; return 2 ;; esac ;;
+    backup)
+      case "${2:-}" in
+        paths) shift 2; st_lock_run backup-files st_backup_paths "$@" ;;
+        web|mail|etc) st_lock_run backup-files st_backup_preset "$2" ;;
+        mysql) st_lock_run mysql st_backup_mysql ;;
+        verify) [[ -n "${3:-}" ]] || { usage; return 2; }; st_backup_verify "$3" ;;
+        prune) st_backup_prune "${3:-30}" "${4:-}" ;;
+        *) usage; return 2 ;;
+      esac ;;
+    vault) shift; vault_cmd "$@" ;;
+    ssl)
+      case "${2:-}" in status) st_ssl_status ;; renew) st_ssl_renew "${3:---dry-run}" ;; issue) shift 2; st_ssl_issue "$@" ;; *) usage; return 2 ;; esac ;;
+    spam) [[ "${2:-}" == learn ]] || { usage; return 2; }; st_spam_learn "${3:-}" ;;
+    cloud)
+      [[ "${2:-}" == push-vault && -n "${3:-}" && -n "${4:-}" ]] || { usage; return 2; }
+      st_cloud_push_vault "$3" "$4" ;;
+    maintenance)
+      case "${2:-}" in updates) st_maintenance_updates ;; upgrade) st_maintenance_upgrade "${3:-}" ;; *) usage; return 2 ;; esac ;;
+    network) [[ "${2:-}" == speedtest ]] || { usage; return 2; }; st_network_speedtest ;;
+    session) st_session_command "${2:-}" "${3:-}" ;;
+    ispconfig) [[ "${2:-}" == update ]] || { usage; return 2; }; st_ispconfig_update ;;
+    security) [[ "${2:-}" == scan && -n "${3:-}" ]] || { usage; return 2; }; st_security_scan "$3" ;;
+    *) st_error "Unknown command: $command"; usage; return 2 ;;
+  esac
+}
+
+trap 'rc=$?; st_error "Command failed (exit $rc) at line ${BASH_LINENO[0]:-unknown}."; exit "$rc"' ERR
+st_config_load
+export ST_VAULT_PATH="${ST_VAULT_PATH:-/var/lib/server-tools/vault/vault.sqlite3}"
+main "$@"

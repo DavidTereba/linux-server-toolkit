@@ -1,83 +1,69 @@
-# Secure Vault Design
+# Encrypted Vault — implementation design and behavior
 
-## Chosen operating model
+## Operating model
 
-The Vault is local-first and hybrid:
+The Vault is local-first. Each server has an independent encrypted SQLite Vault and works offline. A remote location stores immutable encrypted snapshot copies, not a live shared database. There is no automatic bidirectional merge.
 
-- Each server has its own independent local Vault.
-- The server can unlock, read and update its Vault without network access.
-- Optional synchronization transfers encrypted snapshot files to remote storage.
-- No remote service needs the plaintext configuration or master password.
-- A snapshot can be restored to another server by an administrator who knows the Vault unlock credential.
+## Cryptography and format
 
-## Session lifecycle
+The current implementation uses libsodium through its stable C API:
 
-- Unlock for the lifetime of an interactive administrator session.
-- Default inactivity timeout target: five minutes, configurable.
-- Lock on explicit request, session exit, terminal hangup and detected idle timeout.
-- Clear in-memory key material on lock as far as the implementation/runtime permits.
-- Do not leave a privileged daemon holding decrypted secrets.
-- Non-interactive jobs need a separate, explicitly designed credential mechanism. Never weaken the interactive model by persisting the master password.
+- Argon2id13 for password-based key derivation.
+- 16-byte random salt per Vault.
+- 64 MiB memory and two Argon2id operations in the current format.
+- XChaCha20-Poly1305 authenticated encryption.
+- 24-byte fresh random nonce for each payload update.
+- 32-byte derived encryption key.
 
-## Cryptographic design requirements
+The SQLite database contains one encrypted payload row and only the metadata needed to derive/decrypt it: format version, KDF name/parameters, salt, nonce and ciphertext. The encrypted JSON payload contains both `secrets` and `config`, so paths, email addresses, usernames and other configuration values are encrypted too.
 
-- Password-based key derivation: Argon2id with a unique random salt and documented parameters.
-- Authenticated encryption: XChaCha20-Poly1305 (or another explicitly reviewed AEAD construction if platform constraints require it).
-- Nonce uniqueness for every encryption under a given key.
-- Versioned envelope format with algorithm identifiers and KDF parameters.
-- Constant-time authentication checks provided by a reputable library.
-- Key rotation and migration support.
-- No custom cryptographic primitives or home-grown password hashing.
+The cryptographic implementation uses libsodium; no custom cipher or password hash is implemented. The format is versioned. Changing KDF parameters or encryption algorithms requires a migration path and test vectors.
 
-## Database
+## Session behavior
 
-The first implementation should use a small local database. Evaluate SQLCipher versus encrypted records in SQLite before committing to a storage format.
+`server-tools vault session` unlocks the Vault in a foreground Python process. The derived key and decrypted payload remain in that process memory. The default inactivity timeout is 300 seconds; when no input is received for the configured timeout, the session exits and drops the key/payload references. `lock`, `exit`, EOF and terminal closure also end the session.
 
-Requirements:
-- No plaintext secrets in database pages, journal/WAL files, temporary files or crash dumps.
-- Encrypt sensitive values and, where practical, metadata that can reveal account names, hostnames, paths or email addresses.
-- Strict file permissions and safe ownership.
-- Atomic writes and crash recovery.
-- Schema versioning and migration tests.
-- Integrity validation before import and after restore.
+Python does not guarantee complete zeroization of immutable byte/string copies. The implementation overwrites a mutable copy of the derived key as a best-effort measure and clears the decrypted payload dictionary. The Vault does not claim protection against root, kernel, memory inspection, keyloggers or malicious code running as the unlocked administrator.
+
+One-shot commands prompt for the password, perform one operation and exit. Passwords are never accepted as command-line arguments or stored in config files.
+
+## File permissions
+
+- Vault directory: `0700`.
+- Vault database and encrypted snapshots: `0600`.
+- Local state and lock directories: root-owned, `0700` when installed.
+- The toolkit must not write decrypted payloads or plaintext exports to disk.
+
+## Session commands
+
+Inside `server-tools vault session`:
+
+- `list` — list names and whether each is a secret or config value; never prints values.
+- `set NAME` — prompt without echo and save a secret.
+- `set-config NAME` — prompt without echo and save a configuration value (still encrypted).
+- `get NAME` — reveal one requested value to the terminal.
+- `delete NAME` — delete one value from the encrypted payload.
+- `export FILE.vault` — copy an encrypted snapshot; it never exports plaintext.
+- `lock` / `exit` — close the session.
+
+One-shot `vault get|set|set-config|delete|list|export|import` commands prompt for the password on each invocation.
 
 ## Snapshot synchronization
 
-- Export a self-contained encrypted snapshot.
-- Synchronize only ciphertext.
-- Include format version, vault identifier, snapshot identifier, creation timestamp and integrity/authentication metadata in the envelope.
-- Never upload plaintext exports or key material.
-- Detect stale snapshots and concurrent updates; do not silently overwrite a newer snapshot.
-- Keep multiple versions and support explicit restore selection.
-- Verify remote upload by size/hash and authenticated decryption test after download.
-- Support offline operation and later synchronization.
-- Remote object names should not expose secrets or personally identifying metadata.
+A `.vault` file is a copy of the encrypted SQLite container. `server-tools cloud push-vault` accepts only `.vault` files, uses an explicitly configured rclone remote, and compares SHA-256 of local and downloaded remote ciphertext before reporting success. The toolkit does not delete remote copies or overwrite a snapshot in-place. The user manages retention at the storage provider.
 
-## Access control and threat model
+The remote access credential must be available independently of the Vault snapshot. Do not store the only credential needed to retrieve the snapshot inside that same snapshot.
 
-The Vault protects stored data at rest against ordinary filesystem readers and protects editing behind an unlock credential. It does not protect against:
-- a compromised root account,
-- malicious code running as the unlocked administrator,
-- memory inspection by a sufficiently privileged process,
-- keyloggers or compromised terminal sessions.
+## Recovery and failure behavior
 
-Use OS permissions, least privilege and process isolation to reduce exposure. Be explicit about this boundary in user-facing documentation.
+A wrong password, modified ciphertext, unsupported format, or failed authentication tag causes an error; no data is modified. Import verifies the candidate snapshot with the password and authentication tag before asking for confirmation and replacing the local Vault. Keep an offline copy. Losing the master password without a separately prepared recovery mechanism means the Vault cannot be decrypted.
 
-## Module interface
+## Current limitations
 
-Modules request named values through a shared Vault client/interface. Modules must not:
-- read the encrypted database directly,
-- receive the master password,
-- log returned secrets,
-- place secrets in command-line arguments,
-- persist decrypted values to world-readable files.
+- One master password per local Vault; no per-user roles or multi-admin cryptographic identities.
+- Session unlock is a foreground CLI session, not a system-wide background unlock service.
+- Remote synchronization supports immutable snapshot upload; automatic conflict resolution and remote retention cleanup are not implemented.
+- Secret retrieval prints the requested value to the invoking terminal/stdout. Callers must avoid logging or capturing it in unsafe places.
+- The current SQLite payload is encrypted at the application layer, not by SQLCipher. Database metadata (format, salt, nonce and KDF parameters) remains visible, but stored values are encrypted.
 
-Prefer passing secrets through protected file descriptors, stdin pipes or short-lived mode-0600 files only where the consuming tool requires it. Clean up temporary material on every exit path.
-
-## Recovery
-
-A user who loses the master password must not be promised a password reset that decrypts the Vault. Recovery depends on a separate recovery key or a previously exported recoverable credential, designed and documented before release. Losing both the password and recovery material means the Vault data is unrecoverable.
-
-## Implementation status
-
-This document is a design specification. No production-grade Vault implementation is included yet.
+These boundaries must remain explicit in user documentation.

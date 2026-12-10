@@ -1,18 +1,23 @@
-# Example configuration only. No secrets belong in this file.
-# Copy to a local, access-restricted config outside the repository.
+# Non-secret settings only. Secrets belong in the encrypted Vault.
+# Copy to /etc/server-tools/config.conf (mode 0600).
 
-# General
-# LOG_LEVEL=info
-# DRY_RUN_DEFAULT=true
+# Backup destination (must be writable by the administrator/root).
+ST_BACKUP_ROOT=/var/backups/server-tools
 
-# Backup defaults
-# BACKUP_ROOT=/var/backups/server-tools
-# BACKUP_RETENTION_DAILY=7
-# BACKUP_RETENTION_WEEKLY=4
-# BACKUP_RETENTION_MONTHLY=3
+# Optional path overrides.
+# ST_VAULT_PATH=/var/lib/server-tools/vault/vault.sqlite3
+# ST_LOG_DIR=/var/log/server-tools
+# ST_STATE_DIR=/var/lib/server-tools
 
-# Vault defaults
-# VAULT_PATH=/var/lib/server-tools/vault
-# VAULT_IDLE_TIMEOUT_SECONDS=300
-# VAULT_SYNC_ENABLED=false
-# VAULT_REMOTE= # Configure remote target only after Vault is implemented.
+# MySQL/MariaDB backup defaults. Local socket authentication is preferred.
+# ST_MYSQL_USER=root
+# ST_MYSQL_HOST=localhost
+# Set to 1 only if the Vault contains the key mysql.password.
+# ST_MYSQL_USE_VAULT=0
+
+# Vault session defaults.
+# ST_VAULT_IDLE_TIMEOUT_SECONDS=300
+
+# Never put passwords, API keys, tokens, private keys or remote storage
+# credentials in this file. Configure rclone separately with restrictive
+# permissions; only encrypted .vault snapshots may be uploaded by this tool.

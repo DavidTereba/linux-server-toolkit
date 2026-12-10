@@ -1,35 +1,49 @@
 # Local configuration and secrets
+*.local
+*.secret
 .env
 .env.*
 !.env.example
-config/local.conf
-config/*.local
-*.secret
-*.secrets
-*.key
+config/config.conf
+config/*.conf
+!config/config.example
 *.pem
+*.key
 *.p12
 *.pfx
-*.cookie
-cookies.txt
-secret.txt
-credentials.json
-token.json
+*.kdb
 
 # Runtime data
-data/
-vault/
-backups/
 logs/
-*.db
+*.log
+*.pid
+*.lock
+*.dump
+*.sql
+*.sql.gz
+*.tgz
+*.tar.gz
+*.zip
+backups/
+
+# OS/editor files
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+
+# Local Vault and runtime state
+*.vault
+*.vault.db
+*.vault.db-*
 *.sqlite
 *.sqlite3
-*.enc
+vault-data/
 
-# Development
-.DS_Store
-*.swp
-*.tmp
-*.bak
+# Python artifacts
 __pycache__/
+*.py[cod]
 .pytest_cache/
+.coverage
+.server-tools-backup-root
