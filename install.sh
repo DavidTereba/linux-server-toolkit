@@ -17,7 +17,7 @@ command -v tar >/dev/null || { echo 'tar is required.' >&2; exit 1; }
 install -d -m 0755 "$PREFIX" /etc/server-tools /var/log/server-tools
 install -d -m 0700 /var/lib/server-tools /var/lib/server-tools/vault
 # Replace only toolkit-owned program files; preserve state, backups and configuration.
-rm -rf "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/modules" "$PREFIX/config"
+rm -rf -- "${PREFIX:?}/bin" "${PREFIX:?}/lib" "${PREFIX:?}/modules" "${PREFIX:?}/config"
 cp -a "$ROOT/bin" "$ROOT/lib" "$ROOT/modules" "$ROOT/config" "$PREFIX/"
 chmod 0755 "$PREFIX/bin/server-tools"
 chmod 0644 "$PREFIX/lib/"*.sh "$PREFIX/modules/"*.sh "$PREFIX/modules/vault.py"
