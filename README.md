@@ -67,7 +67,7 @@ From the project checkout, install the toolkit and the UI:
 
 ```bash
 sudo ./install.sh
-sudo ./install-ui.sh
+sudo bash ./install-ui.sh
 sudo server-tools ui
 ```
 
