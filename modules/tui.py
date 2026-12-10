@@ -132,13 +132,20 @@ def confirm_menu(stdscr,prompt):
         elif ch in (27,): return False
         elif ch in (10,13,curses.KEY_ENTER): return choice==0
 
+def _claim_controlling_tty():
+    """Make the child PTY its controlling terminal (getpass reads /dev/tty)."""
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
 def run_embedded(stdscr,argv,label):
     """Run an interactive command on a PTY while keeping curses visible."""
     master,slave=pty.openpty()
     h,w=stdscr.getmaxyx()
     try:
         fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",max(10,h-5),max(40,w-2),0,0))
-        proc=subprocess.Popen(argv,stdin=slave,stdout=slave,stderr=slave,close_fds=True)
+        proc=subprocess.Popen(
+            argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+            start_new_session=True, preexec_fn=_claim_controlling_tty,
+        )
     except Exception as exc:
         os.close(master); os.close(slave)
         show_message(stdscr,"Unable to start",str(exc)); return
