@@ -76,7 +76,13 @@ st_write_manifest() {
 st_verify_tar_gz() { gzip -t -- "$1" && tar -tzf "$1" >/dev/null; }
 st_confirm() {
   local prompt="${1:-Continue?}" answer
-  [[ -t 0 ]] || { st_error 'Confirmation requires an interactive terminal. Use the explicit --yes flag where supported.'; return 1; }
+  # The Textual UI has already shown an explicit native confirmation dialog.
+  # This is scoped to the child process launched by that UI, never enabled by default.
+  if [[ "${ST_UI_CONFIRMED:-0}" == "1" ]]; then
+    st_info 'Confirmation received from the interactive UI.'
+    return 0
+  fi
+  [[ -t 0 ]] || { st_error 'Confirmation requires an interactive terminal. Use the interactive UI or a supported explicit confirmation option.'; return 1; }
   read -r -p "$prompt [y/N] " answer
   [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]]
 }
