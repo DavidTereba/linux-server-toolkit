@@ -58,7 +58,12 @@ main() {
   local command="${1:-help}"
   case "$command" in
     help|-h|--help) usage ;;
-    ui) st_require_command python3; python3 "$ST_INSTALL_ROOT/modules/tui.py" ;;
+    ui)
+      st_require_command python3
+      local ui_python="$ST_INSTALL_ROOT/.venv/bin/python"
+      [[ -x "$ui_python" ]] || ui_python="$(command -v python3)"
+      "$ui_python" "$ST_INSTALL_ROOT/modules/tui.py"
+      ;;
     doctor) st_supported_os && st_doctor ;;
     system)
       case "${2:-}" in info) st_system_info ;; diagnostics) st_diagnostics ;; *) usage; return 2 ;; esac ;;
