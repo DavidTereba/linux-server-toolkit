@@ -1,0 +1,18 @@
+# Example configuration only. No secrets belong in this file.
+# Copy to a local, access-restricted config outside the repository.
+
+# General
+# LOG_LEVEL=info
+# DRY_RUN_DEFAULT=true
+
+# Backup defaults
+# BACKUP_ROOT=/var/backups/server-tools
+# BACKUP_RETENTION_DAILY=7
+# BACKUP_RETENTION_WEEKLY=4
+# BACKUP_RETENTION_MONTHLY=3
+
+# Vault defaults
+# VAULT_PATH=/var/lib/server-tools/vault
+# VAULT_IDLE_TIMEOUT_SECONDS=300
+# VAULT_SYNC_ENABLED=false
+# VAULT_REMOTE= # Configure remote target only after Vault is implemented.

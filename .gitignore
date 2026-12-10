@@ -1,0 +1,35 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+config/local.conf
+config/*.local
+*.secret
+*.secrets
+*.key
+*.pem
+*.p12
+*.pfx
+*.cookie
+cookies.txt
+secret.txt
+credentials.json
+token.json
+
+# Runtime data
+data/
+vault/
+backups/
+logs/
+*.db
+*.sqlite
+*.sqlite3
+*.enc
+
+# Development
+.DS_Store
+*.swp
+*.tmp
+*.bak
+__pycache__/
+.pytest_cache/
