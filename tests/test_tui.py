@@ -1,0 +1,43 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import tui
+
+
+class TextualApplicationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_dashboard_navigation_and_vault_screen_mount(self):
+        old_backup_root = tui.BACKUP_ROOT
+        old_vault_path = tui.vault_backend.DEFAULT_DB
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tui.BACKUP_ROOT = Path(tmp) / "backups"
+                tui.BACKUP_ROOT.mkdir()
+                tui.vault_backend.DEFAULT_DB = Path(tmp) / "vault.sqlite3"
+
+                app = tui.LinuxServerToolkit()
+                async with app.run_test(size=(100, 32)) as pilot:
+                    await pilot.pause()
+                    self.assertEqual(type(app.screen).__name__, "DashboardScreen")
+                    self.assertIsNotNone(app.screen.query_one("#metric-memory"))
+
+                    await pilot.click("#nav-vault")
+                    await pilot.pause()
+                    self.assertEqual(type(app.screen).__name__, "VaultScreen")
+                    self.assertIn("Locked", str(app.screen.query_one("#vault-status").render()))
+
+                    await pilot.click("#back")
+                    await pilot.pause()
+                    self.assertEqual(type(app.screen).__name__, "DashboardScreen")
+
+                    await pilot.click("#nav-backups")
+                    await pilot.pause()
+                    self.assertEqual(type(app.screen).__name__, "BackupScreen")
+                    self.assertIsNotNone(app.screen.query_one("#backup-table"))
+        finally:
+            tui.BACKUP_ROOT = old_backup_root
+            tui.vault_backend.DEFAULT_DB = old_vault_path
+
+
+if __name__ == "__main__":
+    unittest.main()
