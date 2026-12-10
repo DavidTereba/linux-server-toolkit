@@ -214,10 +214,10 @@ class DashboardScreen(ToolScreen):
         yield Static("LINUX SERVER TOOLKIT", classes="hero-title")
         yield Static("Server administration workspace", classes="page-subtitle")
         with Grid(id="metrics-grid"):
-            yield Static("CPU\\n—", id="metric-cpu", classes="metric")
-            yield Static("MEMORY\\n—", id="metric-memory", classes="metric")
-            yield Static("DISK\\n—", id="metric-disk", classes="metric")
-            yield Static("UPTIME\\n—", id="metric-uptime", classes="metric")
+            yield Static("CPU\n—", id="metric-cpu", classes="metric")
+            yield Static("MEMORY\n—", id="metric-memory", classes="metric")
+            yield Static("DISK\n—", id="metric-disk", classes="metric")
+            yield Static("UPTIME\n—", id="metric-uptime", classes="metric")
         yield Static("Administration", classes="section-title")
         with Grid(id="navigation-grid"):
             yield Button("Backups", id="nav-backups", variant="primary")
@@ -243,7 +243,7 @@ class DashboardScreen(ToolScreen):
         except (AttributeError, OSError):
             load = 0.0
         cpu_count = os.cpu_count() or 1
-        self.query_one("#metric-cpu", Static).update(f"LOAD\\n{load:.2f} / {cpu_count}")
+        self.query_one("#metric-cpu", Static).update(f"LOAD\n{load:.2f} / {cpu_count}")
         try:
             mem = {}
             for line in Path("/proc/meminfo").read_text().splitlines():
@@ -251,18 +251,18 @@ class DashboardScreen(ToolScreen):
                 mem[key] = int(raw.strip().split()[0])
             total = mem["MemTotal"]
             used = total - mem.get("MemAvailable", mem.get("MemFree", 0))
-            self.query_one("#metric-memory", Static).update(f"MEMORY\\n{used / total * 100:.0f}% used")
+            self.query_one("#metric-memory", Static).update(f"MEMORY\n{used / total * 100:.0f}% used")
         except (OSError, KeyError, ValueError):
-            self.query_one("#metric-memory", Static).update("MEMORY\\nUnavailable")
+            self.query_one("#metric-memory", Static).update("MEMORY\nUnavailable")
         disk = shutil.disk_usage("/")
-        self.query_one("#metric-disk", Static).update(f"ROOT DISK\\n{disk.used / disk.total * 100:.0f}% used")
+        self.query_one("#metric-disk", Static).update(f"ROOT DISK\n{disk.used / disk.total * 100:.0f}% used")
         try:
             seconds = float(Path("/proc/uptime").read_text().split()[0])
             days = int(seconds // 86400)
             hours = int((seconds % 86400) // 3600)
-            self.query_one("#metric-uptime", Static).update(f"UPTIME\\n{days}d {hours}h")
+            self.query_one("#metric-uptime", Static).update(f"UPTIME\n{days}d {hours}h")
         except (OSError, ValueError):
-            self.query_one("#metric-uptime", Static).update("UPTIME\\nUnavailable")
+            self.query_one("#metric-uptime", Static).update("UPTIME\nUnavailable")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         routes = {
@@ -300,7 +300,7 @@ class BackupScreen(ToolScreen):
             yield Button("Delete old backups…", id="prune", variant="warning")
             yield Button("Back", id="back")
         yield Static("Idle", id="task-status", classes="task-status")
-        yield ProgressBar(id="task-progress")
+        yield ProgressBar(total=None, id="task-progress")
         yield RichLog(id="task-log", wrap=True, markup=False)
         yield Footer()
 
@@ -748,7 +748,7 @@ class OperationsScreen(ToolScreen):
             if self.title_text in ("Security scan", "Mail / SpamAssassin", "Cloud Vault sync"):
                 yield Button("Configure operation…", id="configure", variant="primary")
         yield Static("Ready", id="task-status", classes="task-status")
-        yield ProgressBar(id="task-progress")
+        yield ProgressBar(total=None, id="task-progress")
         yield RichLog(id="task-log", wrap=True, markup=False)
         yield Button("Back", id="back")
         yield Footer()
