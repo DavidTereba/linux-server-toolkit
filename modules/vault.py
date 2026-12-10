@@ -155,9 +155,9 @@ def prompt_password_feedback(prompt: str, checks):
     new[6][termios.VTIME] = 0
     value = bytearray()
     use_color = "NO_COLOR" not in os.environ
-    green = "\\033[32m" if use_color else ""
-    red = "\\033[31m" if use_color else ""
-    reset = "\\033[0m" if use_color else ""
+    green = "\033[32m" if use_color else ""
+    red = "\033[31m" if use_color else ""
+    reset = "\033[0m" if use_color else ""
 
     def render():
         lines = []
@@ -166,40 +166,39 @@ def prompt_password_feedback(prompt: str, checks):
             ok = predicate(decoded)
             mark = f"{green}✓{reset}" if ok else f"{red}✗{reset}"
             lines.append(f"  {mark} {label}")
-        # The cursor is returned to the input line after the checklist is redrawn.
-        sys.stdout.write(f"\\033[{len(lines)}A")
+        # Redraw the checklist in place without echoing password characters.
+        sys.stdout.write(f"\033[{len(lines)}A")
         for line in lines:
-            sys.stdout.write("\\r\\033[2K" + line + "\\n")
-        sys.stdout.write(f"\\033[{len(lines)}B")
+            sys.stdout.write("\r\033[2K" + line + "\n")
         sys.stdout.flush()
 
-    sys.stdout.write(prompt + "\\n")
+    sys.stdout.write(prompt + "\n")
     for label, _ in checks:
-        sys.stdout.write(f"  ✗ {label}\\n")
+        sys.stdout.write(f"  ✗ {label}\n")
     sys.stdout.flush()
     try:
         termios.tcsetattr(fd, termios.TCSADRAIN, new)
         while True:
             char = os.read(fd, 1)
-            if char in (b"\\n", b"\\r"):
+            if char in (b"\n", b"\r"):
                 break
-            if char in (b"\\x7f", b"\\x08"):
+            if char in (b"\x7f", b"\x08"):
                 if value:
                     value.pop()
                     while value and (value[-1] & 0xC0) == 0x80:
                         value.pop()
                 render()
                 continue
-            if char == b"\\x04":
+            if char == b"\x04":
                 raise EOFError
-            if char == b"\\x03":
+            if char == b"\x03":
                 raise KeyboardInterrupt
             if char >= b" ":
                 value.extend(char)
                 render()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
-        sys.stdout.write("\\n")
+        sys.stdout.write("\n")
         sys.stdout.flush()
     return value.decode("utf-8")
 
