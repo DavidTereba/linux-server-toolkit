@@ -203,32 +203,36 @@ def prompt_password_feedback(prompt: str, checks):
     return value.decode("utf-8")
 
 
-def create_vault(path: Path):
-    if not sys.stdin.isatty():
-        raise RuntimeError("Vault initialization requires an interactive terminal.")
+def create_vault(path: Path, password=None):
+    """Create a Vault; callers may supply a confirmed password from a native UI."""
     if path.exists():
         raise FileExistsError(f"Vault already exists: {path}")
     lib = sodium_lib()
-    while True:
-        password = prompt_password_feedback(
-            "Create Vault master password (input is hidden):",
-            [("At least 12 characters", lambda value: len(value) >= 12)],
-        )
-        if len(password) < 12:
-            print("[ERROR] Master password must contain at least 12 characters. Please try again.", file=sys.stderr)
-            continue
+    if password is None:
+        if not sys.stdin.isatty():
+            raise RuntimeError("Vault initialization requires an interactive terminal.")
         while True:
-            confirm = prompt_password_feedback(
-                "Confirm master password (input is hidden):",
-                [
-                    ("At least 12 characters", lambda value: len(value) >= 12),
-                    ("Matches the first entry", lambda value: value == password),
-                ],
+            password = prompt_password_feedback(
+                "Create Vault master password (input is hidden):",
+                [("At least 12 characters", lambda value: len(value) >= 12)],
             )
-            if confirm == password:
-                break
-            print("[ERROR] Passwords do not match. Please confirm again.", file=sys.stderr)
-        break
+            if len(password) < 12:
+                print("[ERROR] Master password must contain at least 12 characters. Please try again.", file=sys.stderr)
+                continue
+            while True:
+                confirm = prompt_password_feedback(
+                    "Confirm master password (input is hidden):",
+                    [
+                        ("At least 12 characters", lambda value: len(value) >= 12),
+                        ("Matches the first entry", lambda value: value == password),
+                    ],
+                )
+                if confirm == password:
+                    break
+                print("[ERROR] Passwords do not match. Please confirm again.", file=sys.stderr)
+            break
+    elif len(password) < 12:
+        raise ValueError("Master password must contain at least 12 characters.")
     salt, nonce = os.urandom(SALT_BYTES), os.urandom(NONCE_BYTES)
     key = derive(lib, password, salt)
     payload = json.dumps({"secrets": {}, "config": {}, "created_at": int(time.time())}, separators=(",", ":")).encode()
