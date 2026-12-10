@@ -11,11 +11,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck libsodium23
       - name: Shell syntax and ShellCheck
         run: |
-          bash -n install.sh uninstall.sh bin/server-tools lib/*.sh modules/*.sh tests/*.sh
-          shellcheck --severity=error install.sh uninstall.sh bin/server-tools lib/*.sh modules/*.sh tests/*.sh
+          bash -n install.sh install-ui.sh uninstall.sh bin/server-tools lib/*.sh modules/*.sh tests/*.sh
+          shellcheck --severity=error install.sh install-ui.sh uninstall.sh bin/server-tools lib/*.sh modules/*.sh tests/*.sh
       - name: Smoke tests
         run: sudo ./tests/smoke.sh
       - name: Python syntax checks
         run: python3 -m py_compile modules/vault.py modules/tui.py tests/test_vault.py
+      - name: Textual UI import test
+        run: |
+          python3 -m venv .venv-ui-ci
+          .venv-ui-ci/bin/python -m pip install -r requirements-ui.txt
+          .venv-ui-ci/bin/python -c "import sys; sys.path.insert(0, 'modules'); import tui"
       - name: Vault tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
