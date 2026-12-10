@@ -510,7 +510,6 @@ class VaultScreen(ToolScreen):
         self.last_activity = time.monotonic()
         self.refresh_state()
 
-    @work(exclusive=True)
     async def edit_value(self) -> None:
         entry = self.selected_entry()
         if not entry:
@@ -585,6 +584,7 @@ class VaultScreen(ToolScreen):
             except Exception:
                 pass
 
+    @work(exclusive=False)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         self.last_activity = time.monotonic()
         key = event.button.id
@@ -722,7 +722,7 @@ class OperationsScreen(ToolScreen):
         yield Button("Back", id="back")
         yield Footer()
 
-    @work(exclusive=True)
+    @work(exclusive=False)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         key = event.button.id
         if key == "back":
