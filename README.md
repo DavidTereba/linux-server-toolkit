@@ -59,6 +59,16 @@ server-tools system info
 server-tools system diagnostics
 ```
 
+## Interactive terminal UI
+
+Launch the keyboard-driven administration menu over SSH:
+
+```bash
+sudo server-tools ui
+```
+
+Navigate with the arrow keys and Enter; press Esc to go back and Q to exit. The menu provides a live server overview and shortcuts into the existing CLI modules. The regular `server-tools` commands remain available for scripts and automation. Some advanced workflows still use their command-line prompts.
+
 ## Backups
 
 Backups are stored under `/var/backups/server-tools` by default. Override with `ST_BACKUP_ROOT` in `/etc/server-tools/config.conf`. The directory and backup files are created with restrictive permissions. Web, mail and `/etc` archives can contain sensitive data; they are local plaintext archives in this development version. Keep the backup filesystem protected and encrypt it separately before copying it off-server. Only the Vault snapshot transfer command is currently allowed to send data to rclone.
