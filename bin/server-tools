@@ -19,6 +19,7 @@ $ST_NAME $ST_VERSION
 
 Usage:
   server-tools help
+  server-tools ui
   server-tools doctor
   server-tools system info|diagnostics
   server-tools backup paths PATH [PATH ...]
@@ -57,6 +58,7 @@ main() {
   local command="${1:-help}"
   case "$command" in
     help|-h|--help) usage ;;
+    ui) st_require_command python3; python3 "$ST_INSTALL_ROOT/modules/tui.py" ;;
     doctor) st_supported_os && st_doctor ;;
     system)
       case "${2:-}" in info) st_system_info ;; diagnostics) st_diagnostics ;; *) usage; return 2 ;; esac ;;
