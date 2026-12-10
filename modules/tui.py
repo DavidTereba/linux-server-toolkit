@@ -316,6 +316,7 @@ class BackupScreen(ToolScreen):
             table.add_row(category, path.name, size, modified, key=str(path))
         self.query_one("#task-status", Static).update(f"{len(self.files)} backup archive(s) found.")
 
+    @work(exclusive=True)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         key = event.button.id
         if key == "back":
@@ -456,7 +457,10 @@ class VaultScreen(ToolScreen):
             self.app.notify("The passwords do not match.", severity="error")
             return
         try:
-            await asyncio.to_thread(vault_backend.create_vault, vault_backend.DEFAULT_DB, first)
+            def create_locked():
+                with vault_backend.vault_lock(vault_backend.DEFAULT_DB):
+                    vault_backend.create_vault(vault_backend.DEFAULT_DB, first)
+            await asyncio.to_thread(create_locked)
             self.app.notify("Vault initialized successfully.")
         except Exception as exc:
             self.app.notify(f"Could not initialize Vault: {exc}", severity="error")
@@ -492,6 +496,7 @@ class VaultScreen(ToolScreen):
         self.last_activity = time.monotonic()
         self.refresh_state()
 
+    @work(exclusive=True)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         self.last_activity = time.monotonic()
         key = event.button.id
@@ -554,7 +559,7 @@ class VaultScreen(ToolScreen):
             self.lock_vault()
             self.app.notify("Vault locked.")
 
-    def lock_vault(self) -> None:
+    def lock_vault(self, refresh: bool = True) -> None:
         if self.payload is not None:
             self.payload.clear()
         if self.key is not None:
@@ -570,10 +575,11 @@ class VaultScreen(ToolScreen):
         self.lib = None
         self.key = None
         self.payload = None
-        self.refresh_state()
+        if refresh:
+            self.refresh_state()
 
     def on_unmount(self) -> None:
-        self.lock_vault()
+        self.lock_vault(refresh=False)
 
 
 class OperationsScreen(ToolScreen):
@@ -624,6 +630,7 @@ class OperationsScreen(ToolScreen):
         yield Button("Back", id="back")
         yield Footer()
 
+    @work(exclusive=True)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         key = event.button.id
         if key == "back":
@@ -682,7 +689,7 @@ class LinuxServerToolkit(App):
     .page-title { text-style: bold; color: $accent; margin: 1 2 0 2; }
     .page-subtitle { color: $text-muted; margin: 0 2 1 2; }
     .section-title { text-style: bold; margin: 1 2; }
-    #metrics-grid { grid-size: 4; grid-gutter: 1 2; height: 5; margin: 1 2 2 2; }
+    #metrics-grid { grid-size: 4 1; grid-gutter: 1 2; height: 5; margin: 1 2 2 2; }
     .metric { border: round $primary; padding: 0 1; text-align: center; content-align: center middle; }
     #navigation-grid { grid-size: 2; grid-gutter: 1 2; height: auto; margin: 0 2; }
     #navigation-grid Button { width: 1fr; }
