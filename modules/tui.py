@@ -371,6 +371,7 @@ class VaultScreen(ToolScreen):
         self.payload = None
         self.entries = []
         self.last_activity = time.monotonic()
+        self._last_prompt_value = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -418,7 +419,22 @@ class VaultScreen(ToolScreen):
                     table.add_row(group, name, key=f"{group}:{name}")
 
     def check_idle(self) -> None:
-        if self.payload is not None and time.monotonic() - self.last_activity >= VAULT_IDLE_SECONDS:
+        if self.payload is None:
+            return
+        now = time.monotonic()
+        active_screen = self.app.screen
+        if isinstance(active_screen, PromptDialog):
+            try:
+                current_value = active_screen.query_one("#dialog-input", Input).value
+                if current_value != self._last_prompt_value:
+                    self._last_prompt_value = current_value
+                    self.last_activity = now
+            except Exception:
+                pass
+        if now - self.last_activity >= VAULT_IDLE_SECONDS:
+            # Remove any modal first so a revealed secret cannot remain on screen after lock.
+            if active_screen is not self:
+                self.app.pop_screen()
             self.lock_vault()
             self.app.notify("Vault automatically locked after inactivity.", severity="warning")
 
@@ -595,6 +611,8 @@ class VaultScreen(ToolScreen):
             await self._handle_button_pressed(event)
         finally:
             self._vault_action_running = False
+            self.last_activity = time.monotonic()
+            self._last_prompt_value = None
             if self.is_mounted:
                 self.refresh_state()
 
