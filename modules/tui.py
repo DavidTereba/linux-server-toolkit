@@ -12,6 +12,7 @@ import importlib.util
 import os
 import shutil
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -382,9 +383,11 @@ class VaultScreen(ToolScreen):
             yield Button("Initialize", id="initialize")
             yield Button("Add secret", id="add-secret")
             yield Button("Add config", id="add-config")
+            yield Button("Edit", id="edit")
             yield Button("Reveal", id="reveal")
             yield Button("Delete", id="delete", variant="warning")
             yield Button("Export snapshot", id="export")
+            yield Button("Import snapshot", id="import")
             yield Button("Lock Vault", id="lock")
             yield Button("Back", id="back")
         yield Static(f"Auto-lock after {VAULT_IDLE_SECONDS} seconds of inactivity.", classes="hint")
@@ -405,8 +408,9 @@ class VaultScreen(ToolScreen):
         )
         self.query_one("#unlock", Button).disabled = unlocked
         self.query_one("#initialize", Button).disabled = unlocked or vault_backend.DEFAULT_DB.exists()
-        for button_id in ("add-secret", "add-config", "reveal", "delete", "export", "lock"):
+        for button_id in ("add-secret", "add-config", "edit", "reveal", "delete", "export", "lock"):
             self.query_one("#" + button_id, Button).disabled = not unlocked
+        self.query_one("#import", Button).disabled = unlocked
         if unlocked:
             for group, values in (("Secret", self.payload["secrets"]), ("Config", self.payload["config"])):
                 for name in sorted(values):
@@ -507,6 +511,80 @@ class VaultScreen(ToolScreen):
         self.refresh_state()
 
     @work(exclusive=True)
+    async def edit_value(self) -> None:
+        entry = self.selected_entry()
+        if not entry:
+            self.app.notify("Select an entry first.", severity="warning")
+            return
+        group, name = entry
+        target = self.payload["secrets" if group == "Secret" else "config"]
+        old_value = target[name]
+        new_value = await self.ask("Edit Vault entry", f"Enter the new value for {name}:", password=True)
+        if new_value is None:
+            return
+        target[name] = new_value
+        try:
+            await asyncio.to_thread(vault_backend.save_payload, vault_backend.DEFAULT_DB, self.lib, self.key, self.payload)
+            self.app.notify("Vault entry updated.")
+        except Exception as exc:
+            target[name] = old_value
+            self.app.notify(f"Could not update entry: {exc}", severity="error")
+        self.last_activity = time.monotonic()
+        self.refresh_state()
+
+    async def import_snapshot(self) -> None:
+        source_text = await self.ask("Import encrypted snapshot", "Absolute path to a .vault snapshot:")
+        if not source_text:
+            return
+        source = Path(source_text).expanduser()
+        if source.suffix != ".vault" or not source.is_file():
+            self.app.notify("Choose an existing encrypted .vault file.", severity="error")
+            return
+        if source.resolve() == vault_backend.DEFAULT_DB.resolve():
+            self.app.notify("The selected file is already the active Vault database.", severity="error")
+            return
+        password = await self.ask("Authenticate snapshot", "Enter the snapshot master password:", password=True)
+        if password is None:
+            return
+        temp_path = None
+        context = vault_backend.vault_lock(vault_backend.DEFAULT_DB)
+        try:
+            context.__enter__()
+            vault_backend.DEFAULT_DB.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(vault_backend.DEFAULT_DB.parent, 0o700)
+            fd, temp_name = tempfile.mkstemp(prefix="vault-import-", dir=vault_backend.DEFAULT_DB.parent)
+            os.close(fd)
+            temp_path = Path(temp_name)
+            shutil.copyfile(source, temp_path)
+            os.chmod(temp_path, 0o600)
+            imported_lib, imported_key, imported_payload = await asyncio.to_thread(
+                vault_backend.load_payload, temp_path, password
+            )
+            imported_payload.clear()
+            key_buffer = bytearray(imported_key)
+            for index in range(len(key_buffer)):
+                key_buffer[index] = 0
+            del imported_lib, imported_key
+            if not await self.confirm("Replace local Vault?", "The snapshot has been authenticated. Replace the current local Vault with this snapshot?"):
+                return
+            os.replace(temp_path, vault_backend.DEFAULT_DB)
+            temp_path = None
+            self.app.notify("Authenticated Vault snapshot imported.")
+            self.refresh_state()
+        except Exception as exc:
+            self.app.notify(f"Snapshot import failed; the local Vault was not replaced: {exc}", severity="error")
+        finally:
+            password = ""
+            if temp_path is not None:
+                try:
+                    temp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            try:
+                context.__exit__(None, None, None)
+            except Exception:
+                pass
+
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         self.last_activity = time.monotonic()
         key = event.button.id
@@ -521,6 +599,10 @@ class VaultScreen(ToolScreen):
             await self.add_value("Secret")
         elif key == "add-config" and self.payload is not None:
             await self.add_value("Config")
+        elif key == "edit" and self.payload is not None:
+            await self.edit_value()
+        elif key == "import" and self.payload is None:
+            await self.import_snapshot()
         elif key == "reveal" and self.payload is not None:
             entry = self.selected_entry()
             if not entry:
@@ -705,7 +787,8 @@ class LinuxServerToolkit(App):
     #navigation-grid Button { width: 1fr; }
     .hint { color: $text-muted; margin: 1 2; }
     #backup-table, #vault-table { height: 1fr; margin: 1 2; }
-    #backup-actions, #backup-secondary, #vault-actions { height: auto; margin: 0 1; }
+    #backup-actions, #backup-secondary { height: auto; margin: 0 1; }
+    #vault-actions { grid-size: 4 3; grid-gutter: 1 1; height: auto; margin: 0 1; }
     #backup-actions Button, #backup-secondary Button, #vault-actions Button { margin: 0 1; }
     .vault-status { margin: 0 2; padding: 1; border: round $primary; }
     #operation-list { height: auto; max-height: 12; margin: 1 2; }
