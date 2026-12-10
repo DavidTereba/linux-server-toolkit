@@ -346,10 +346,17 @@ def _session_locked(path: Path, timeout: int):
                 else: print("Key not found.", file=sys.stderr)
             elif op == "delete" and len(command) == 2:
                 name = command[1]
-                found = payload["secrets"].pop(name, None) is not None
-                found = payload["config"].pop(name, None) is not None or found
-                if found: save_payload(path, lib, key, payload); print("Deleted.")
-                else: print("Key not found.")
+                if name not in payload["secrets"] and name not in payload["config"]:
+                    print("Key not found.")
+                    continue
+                answer = input(f"Delete Vault entry '{name}' permanently? [y/N] ").strip().lower()
+                if answer not in ("y", "yes"):
+                    print("Cancelled.")
+                    continue
+                payload["secrets"].pop(name, None)
+                payload["config"].pop(name, None)
+                save_payload(path, lib, key, payload)
+                print("Deleted.")
             elif op == "export" and len(command) == 2:
                 dest = Path(command[1]).expanduser()
                 if dest.suffix != ".vault": raise ValueError("Encrypted snapshot filename must end in .vault")
@@ -415,10 +422,18 @@ def _one_shot_locked(args):
             value = getpass.getpass(f"Enter config value for {args.name}: ")
             payload["config"][args.name] = value; save_payload(DEFAULT_DB, lib, key, payload)
         elif args.action == "delete":
-            found = payload["secrets"].pop(args.name, None) is not None
-            found = payload["config"].pop(args.name, None) is not None or found
-            if not found: raise KeyError(f"Vault key not found: {args.name}")
+            if args.name not in payload["secrets"] and args.name not in payload["config"]:
+                raise KeyError(f"Vault key not found: {args.name}")
+            if not sys.stdin.isatty():
+                raise RuntimeError("Vault deletion requires interactive confirmation.")
+            answer = input(f"Delete Vault entry '{args.name}' permanently? [y/N] ").strip().lower()
+            if answer not in ("y", "yes"):
+                print("Cancelled.")
+                return
+            payload["secrets"].pop(args.name, None)
+            payload["config"].pop(args.name, None)
             save_payload(DEFAULT_DB, lib, key, payload)
+            print("Deleted.")
         elif args.action == "export":
             dest = Path(args.path).expanduser()
             if dest.suffix != ".vault": raise ValueError("Encrypted snapshot filename must end in .vault")
