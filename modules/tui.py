@@ -127,7 +127,7 @@ class ValueDialog(ModalScreen):
     def compose(self) -> ComposeResult:
         with Vertical(id="value-box"):
             yield Label(self.title_text)
-            yield Static(self.value, id="value-text")
+            yield Static(self.value, id="value-text", markup=False)
             with Horizontal(id="value-actions"):
                 yield Button("Close", variant="primary", id="close")
 
@@ -158,6 +158,12 @@ class ToolScreen(Screen):
         log = self.query_one("#task-log", RichLog)
         status = self.query_one("#task-status", Static)
         progress = self.query_one("#task-progress", ProgressBar)
+        if getattr(self, "_task_running", False):
+            self.app.notify("Another operation is already running on this screen.", severity="warning")
+            return
+        self._task_running = True
+        for button in self.query(Button):
+            button.disabled = True
         log.clear()
         progress.display = True
         status.update(f"{title} — starting…")
@@ -193,10 +199,14 @@ class ToolScreen(Screen):
         except Exception as exc:
             progress.display = False
             status.update(f"[red]Unable to run operation: {exc}[/red]")
+        finally:
+            self._task_running = False
+            for button in self.query(Button):
+                button.disabled = False
 
 
 class DashboardScreen(ToolScreen):
-    BINDINGS = [("q", "quit", "Quit")]
+    BINDINGS = [("ctrl+q", "quit", "Quit")]
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -316,7 +326,7 @@ class BackupScreen(ToolScreen):
             table.add_row(category, path.name, size, modified, key=str(path))
         self.query_one("#task-status", Static).update(f"{len(self.files)} backup archive(s) found.")
 
-    @work(exclusive=True)
+    @work(exclusive=False)
     async def on_button_pressed(self, event: Button.Pressed) -> None:
         key = event.button.id
         if key == "back":
@@ -691,7 +701,7 @@ class LinuxServerToolkit(App):
     .section-title { text-style: bold; margin: 1 2; }
     #metrics-grid { grid-size: 4 1; grid-gutter: 1 2; height: 5; margin: 1 2 2 2; }
     .metric { border: round $primary; padding: 0 1; text-align: center; content-align: center middle; }
-    #navigation-grid { grid-size: 2; grid-gutter: 1 2; height: auto; margin: 0 2; }
+    #navigation-grid { grid-size: 2 1; grid-gutter: 1 2; height: auto; margin: 0 2; }
     #navigation-grid Button { width: 1fr; }
     .hint { color: $text-muted; margin: 1 2; }
     #backup-table, #vault-table { height: 1fr; margin: 1 2; }
