@@ -27,4 +27,4 @@ chmod 0600 /etc/server-tools/config.conf
 printf 'Installed Linux Server Toolkit to %s\n' "$PREFIX"
 printf 'Run: server-tools doctor\n'
 printf 'Vault encryption dependency: libsodium23 (install with: apt install libsodium23)\n'
-printf 'Optional native TUI: sudo ./install-ui.sh (run from the project checkout)\n'
+printf 'Optional native TUI: sudo bash ./install-ui.sh (run from the project checkout)\n'
