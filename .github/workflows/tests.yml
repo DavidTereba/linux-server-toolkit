@@ -15,5 +15,7 @@ jobs:
           shellcheck --severity=error install.sh uninstall.sh bin/server-tools lib/*.sh modules/*.sh tests/*.sh
       - name: Smoke tests
         run: sudo ./tests/smoke.sh
+      - name: Python syntax checks
+        run: python3 -m py_compile modules/vault.py modules/tui.py tests/test_vault.py
       - name: Vault tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
