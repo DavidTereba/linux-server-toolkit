@@ -22,5 +22,6 @@ jobs:
           python3 -m venv .venv-ui-ci
           .venv-ui-ci/bin/python -m pip install -r requirements-ui.txt
           .venv-ui-ci/bin/python -c "import sys; sys.path.insert(0, 'modules'); import tui"
+          PYTHONPYCACHEPREFIX=/tmp/server-tools-ui-cache .venv-ui-ci/bin/python -m unittest discover -s tests -p 'test_tui.py'
       - name: Vault tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
