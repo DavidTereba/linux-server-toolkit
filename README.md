@@ -61,13 +61,19 @@ server-tools system diagnostics
 
 ## Interactive terminal UI
 
-Launch the keyboard-driven administration menu over SSH:
+The native Textual administration interface is an optional dependency, installed into an isolated virtual environment so it does not modify the operating system's Python packages.
+
+From the project checkout, install the toolkit and the UI:
 
 ```bash
+sudo ./install.sh
+sudo ./install-ui.sh
 sudo server-tools ui
 ```
 
-Navigate with the arrow keys and Enter; every submenu includes a Back item, and Esc is also supported. All commands run inside the persistent UI through an embedded pseudo-terminal, including interactive Vault sessions and hidden password prompts. Output is shown in an in-app console with a progress indicator; commands that do not report measurable progress use an indeterminate bar rather than a fabricated percentage. The regular `server-tools` commands remain available for scripts and automation.
+The interface provides a live dashboard, clickable navigation, native dialogs, forms, data tables, background task output and progress indicators. Vault unlock, creation, item management and encrypted snapshot export use the Vault Python API directly; the master password is entered in a masked UI field. The Vault auto-locks after the configured inactivity timeout. Backup, SSL, maintenance, security, spam and optional operations use the existing audited module entry points, while the UI handles navigation and any required confirmation without exposing a shell prompt. Operations remain inside the application.
+
+The regular `server-tools` CLI remains available for scripts and automation. If you only install the base toolkit, the CLI continues to work; install the optional UI separately when needed.
 
 ## Backups
 
