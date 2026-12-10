@@ -1,6 +1,6 @@
 # Linux Server Toolkit
 
-A modular, safety-first command-line toolkit for routine administration of Debian and Ubuntu servers. It consolidates the useful tasks from a collection of older one-off scripts into one predictable command: `server-tools`.
+A modular, safety-first administration toolkit for Debian and Ubuntu servers. It provides both a command-line interface for automation and an optional interactive Textual application for day-to-day server administration.
 
 **Current version:** `0.2.0-dev`
 **Status:** usable development release. Test on a disposable VM and verify restore procedures before using it on production systems.
@@ -71,7 +71,7 @@ sudo bash ./install-ui.sh
 sudo server-tools ui
 ```
 
-The interface provides a live dashboard, clickable navigation, native dialogs, forms, data tables, background task output and progress indicators. Vault unlock, creation, item management and encrypted snapshot export use the Vault Python API directly; the master password is entered in a masked UI field. The Vault auto-locks after the configured inactivity timeout. Backup, SSL, maintenance, security, spam and optional operations use the existing audited module entry points, while the UI handles navigation and any required confirmation without exposing a shell prompt. Operations remain inside the application.
+The interface provides a live dashboard, clickable navigation, native dialogs, forms, data tables and background task output. Its progress bar is indeterminate when an underlying command does not report a measurable percentage; it does not fabricate progress. Vault unlock, creation, item management, authenticated snapshot import and encrypted snapshot export use the Vault Python API directly; the master password is entered in masked UI fields. The Vault auto-locks after the configured inactivity timeout. Backup, SSL, maintenance, security, spam and optional operations use the existing module entry points, while the UI handles navigation and required confirmations without exposing a shell prompt. Operations remain inside the application.
 
 The regular `server-tools` CLI remains available for scripts and automation. If you only install the base toolkit, the CLI continues to work; install the optional UI separately when needed.
 
