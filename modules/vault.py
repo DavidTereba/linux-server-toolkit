@@ -143,18 +143,93 @@ def connect(path: Path, create=False):
     return db
 
 
+def prompt_password_feedback(prompt: str, checks):
+    """Read a hidden password and redraw live validation checks below the prompt."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise RuntimeError("Vault password entry requires an interactive terminal.")
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    new = termios.tcgetattr(fd)
+    new[3] &= ~(termios.ECHO | termios.ICANON)
+    new[6][termios.VMIN] = 1
+    new[6][termios.VTIME] = 0
+    value = bytearray()
+    use_color = "NO_COLOR" not in os.environ
+    green = "\\033[32m" if use_color else ""
+    red = "\\033[31m" if use_color else ""
+    reset = "\\033[0m" if use_color else ""
+
+    def render():
+        lines = []
+        decoded = value.decode("utf-8", errors="ignore")
+        for label, predicate in checks:
+            ok = predicate(decoded)
+            mark = f"{green}✓{reset}" if ok else f"{red}✗{reset}"
+            lines.append(f"  {mark} {label}")
+        # The cursor is returned to the input line after the checklist is redrawn.
+        sys.stdout.write(f"\\033[{len(lines)}A")
+        for line in lines:
+            sys.stdout.write("\\r\\033[2K" + line + "\\n")
+        sys.stdout.write(f"\\033[{len(lines)}B")
+        sys.stdout.flush()
+
+    sys.stdout.write(prompt + "\\n")
+    for label, _ in checks:
+        sys.stdout.write(f"  ✗ {label}\\n")
+    sys.stdout.flush()
+    try:
+        termios.tcsetattr(fd, termios.TCSADRAIN, new)
+        while True:
+            char = os.read(fd, 1)
+            if char in (b"\\n", b"\\r"):
+                break
+            if char in (b"\\x7f", b"\\x08"):
+                if value:
+                    value.pop()
+                    while value and (value[-1] & 0xC0) == 0x80:
+                        value.pop()
+                render()
+                continue
+            if char == b"\\x04":
+                raise EOFError
+            if char == b"\\x03":
+                raise KeyboardInterrupt
+            if char >= b" ":
+                value.extend(char)
+                render()
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        sys.stdout.write("\\n")
+        sys.stdout.flush()
+    return value.decode("utf-8")
+
+
 def create_vault(path: Path):
     if not sys.stdin.isatty():
         raise RuntimeError("Vault initialization requires an interactive terminal.")
     if path.exists():
         raise FileExistsError(f"Vault already exists: {path}")
     lib = sodium_lib()
-    password = getpass.getpass("Create Vault master password: ")
-    if len(password) < 12:
-        raise ValueError("Use at least 12 characters for the Vault master password.")
-    confirm = getpass.getpass("Repeat master password: ")
-    if password != confirm:
-        raise ValueError("Passwords do not match.")
+    while True:
+        password = prompt_password_feedback(
+            "Create Vault master password (input is hidden):",
+            [("At least 12 characters", lambda value: len(value) >= 12)],
+        )
+        if len(password) < 12:
+            print("[ERROR] Master password must contain at least 12 characters. Please try again.", file=sys.stderr)
+            continue
+        while True:
+            confirm = prompt_password_feedback(
+                "Confirm master password (input is hidden):",
+                [
+                    ("At least 12 characters", lambda value: len(value) >= 12),
+                    ("Matches the first entry", lambda value: value == password),
+                ],
+            )
+            if confirm == password:
+                break
+            print("[ERROR] Passwords do not match. Please confirm again.", file=sys.stderr)
+        break
     salt, nonce = os.urandom(SALT_BYTES), os.urandom(NONCE_BYTES)
     key = derive(lib, password, salt)
     payload = json.dumps({"secrets": {}, "config": {}, "created_at": int(time.time())}, separators=(",", ":")).encode()
