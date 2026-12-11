@@ -36,6 +36,8 @@ class TextualApplicationTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.press("escape")
                     await pilot.pause()
                     self.assertEqual(type(app.screen).__name__, "DashboardScreen")
+                    app.screen.query_one("#nav-backups").focus()
+                    await pilot.pause()
 
                     await pilot.press("down")
                     self.assertEqual(app.screen.focused.id, "nav-system")
