@@ -47,7 +47,60 @@ assert spec and spec.loader
 spec.loader.exec_module(vault_backend)
 
 
-class PromptDialog(ModalScreen):
+class ArrowNavigationMixin:
+    """Give buttons spatial arrow-key navigation without stealing text/table keys."""
+
+    def on_key(self, event) -> None:
+        direction = event.key
+        if direction not in ("up", "down", "left", "right"):
+            return
+        focused = self.focused
+        # Inputs own cursor movement; tables and logs own row/scroll navigation.
+        if isinstance(focused, (Input, DataTable, RichLog)):
+            return
+
+        focusable = list(self.focus_chain)
+        if not focusable:
+            return
+        if focused not in focusable:
+            self.focus_next()
+            event.stop()
+            return
+
+        region = focused.region
+        origin_x = region.x + region.width / 2
+        origin_y = region.y + region.height / 2
+        candidates = []
+        for widget in focusable:
+            if widget is focused:
+                continue
+            target = widget.region
+            target_x = target.x + target.width / 2
+            target_y = target.y + target.height / 2
+            dx, dy = target_x - origin_x, target_y - origin_y
+            if direction == "right" and dx <= 0:
+                continue
+            if direction == "left" and dx >= 0:
+                continue
+            if direction == "down" and dy <= 0:
+                continue
+            if direction == "up" and dy >= 0:
+                continue
+            primary = abs(dx) if direction in ("left", "right") else abs(dy)
+            cross = abs(dy) if direction in ("left", "right") else abs(dx)
+            candidates.append((primary + cross * 2.5, cross, widget))
+
+        if candidates:
+            self.set_focus(min(candidates, key=lambda item: (item[0], item[1]))[2])
+        elif direction in ("down", "right"):
+            self.focus_next()
+        else:
+            self.focus_previous()
+        event.stop()
+
+
+class PromptDialog(ArrowNavigationMixin, ModalScreen):
+    AUTO_FOCUS = "#dialog-input"
     BINDINGS = [("escape", "cancel", "Cancel")]
 
     def action_cancel(self) -> None:
@@ -91,7 +144,8 @@ class PromptDialog(ModalScreen):
         self.dismiss(event.value)
 
 
-class ConfirmDialog(ModalScreen):
+class ConfirmDialog(ArrowNavigationMixin, ModalScreen):
+    AUTO_FOCUS = "#no"
     BINDINGS = [("escape", "cancel", "Cancel")]
 
     def action_cancel(self) -> None:
@@ -122,7 +176,8 @@ class ConfirmDialog(ModalScreen):
         self.dismiss(event.button.id == "yes")
 
 
-class ValueDialog(ModalScreen):
+class ValueDialog(ArrowNavigationMixin, ModalScreen):
+    AUTO_FOCUS = "#close"
     BINDINGS = [("escape", "cancel", "Close")]
 
     def action_cancel(self) -> None:
@@ -151,7 +206,8 @@ class ValueDialog(ModalScreen):
         self.dismiss()
 
 
-class ToolScreen(Screen):
+class ToolScreen(ArrowNavigationMixin, Screen):
+    AUTO_FOCUS = "Button"
     BINDINGS = [("escape", "back", "Back")]
 
     def compose_shell(self, title: str, subtitle: str = "") -> ComposeResult:
@@ -252,7 +308,7 @@ class DashboardScreen(ToolScreen):
             yield Button("Network speed test", id="nav-network")
             yield Button("Cloud Vault sync", id="nav-cloud")
             yield Button("Optional tools", id="nav-extra")
-        yield Static("Use the buttons or mouse. Esc returns to the previous screen.", classes="hint")
+        yield Static("↑ ↓ ← → Navigate   Enter Open   Tab Next   Esc Back   Q Quit", classes="hint")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -307,7 +363,7 @@ class BackupScreen(ToolScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("BACKUP MANAGER", classes="page-title")
-        yield Static(f"Backup repository: {BACKUP_ROOT}", classes="page-subtitle")
+        yield Static(f"Backup repository: {BACKUP_ROOT}  |  Arrows: navigate  Enter: select  Tab: next  Esc: back", classes="page-subtitle")
         with Horizontal(id="backup-actions"):
             yield Button("Refresh", id="refresh")
             yield Button("Backup web", id="web", variant="primary")
@@ -398,7 +454,7 @@ class VaultScreen(ToolScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("ENCRYPTED VAULT", classes="page-title")
-        yield Static("Secrets are decrypted only while the Vault is unlocked.", classes="page-subtitle")
+        yield Static("Secrets are decrypted only while unlocked. Arrows: navigate  Enter: select  Tab: next  Esc: back", classes="page-subtitle")
         yield Static("Locked", id="vault-status", classes="vault-status")
         yield DataTable(id="vault-table", cursor_type="row")
         with Grid(id="vault-actions"):
@@ -762,7 +818,7 @@ class OperationsScreen(ToolScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static(self.title_text.upper(), classes="page-title")
-        yield Static("Choose an operation. It runs in the background while this screen stays open.", classes="page-subtitle")
+        yield Static("↑ ↓ Navigate  Enter Select  Tab Next control  Esc Back", classes="page-subtitle")
         actions = self.ACTIONS.get(self.title_text, [])
         with VerticalScroll(id="operation-list"):
             for index, (label, _, confirm_needed) in enumerate(actions):
@@ -870,6 +926,9 @@ class LinuxServerToolkit(App):
     #task-progress { margin: 0 2; }
     #task-log { height: 1fr; min-height: 8; margin: 1 2; border: round $panel; }
     #dialog-input { width: 1fr; }
+    Button:focus { border: heavy $accent; background: $boost; }
+    Input:focus { border: heavy $accent; }
+    DataTable:focus { border: heavy $accent; }
     """
     BINDINGS = [("q", "quit", "Quit")]
 
